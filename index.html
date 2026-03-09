@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruleta de Colores - Versión Corregida</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: #2c3e50;
+            color: white;
+            margin: 0;
+            transition: background-color 1s ease;
+        }
+
+        .contenedor-ruleta {
+            position: relative;
+            width: 400px;
+            height: 400px;
+            margin: 20px;
+        }
+
+        /* El triángulo (puntero) - FIJO ARRIBA */
+        .puntero {
+            position: absolute;
+            top: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0; 
+            height: 0; 
+            border-left: 25px solid transparent;
+            border-right: 25px solid transparent;
+            border-top: 45px solid #fff;
+            z-index: 100;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.5));
+        }
+
+        canvas {
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            border: 8px solid white;
+            transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+        }
+
+        button {
+            margin-top: 30px;
+            padding: 18px 50px;
+            font-size: 22px;
+            font-weight: bold;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px #c0392b;
+            transition: all 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            background-color: #ff6b5b;
+        }
+
+        button:active:not(:disabled) {
+            box-shadow: 0 3px #c0392b;
+            transform: translateY(3px);
+        }
+
+        button:disabled {
+            background-color: #95a5a6;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        #resultado {
+            margin-top: 30px;
+            font-size: 36px;
+            font-weight: bold;
+            text-shadow: 0 3px 6px rgba(0,0,0,0.5);
+            min-height: 50px;
+            padding: 10px 30px;
+            border-radius: 10px;
+            background-color: rgba(0,0,0,0.3);
+        }
+
+        .info {
+            margin-top: 15px;
+            font-size: 14px;
+            color: #bdc3c7;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="contenedor-ruleta">
+        <div class="puntero"></div>
+        <canvas id="ruleta" width="400" height="400"></canvas>
+    </div>
+
+    <button id="btnGirar" onclick="girarRuleta()">¡GIRAR!</button>
+    <div id="resultado">Haz clic para girar</div>
+    <div class="info">El puntero blanco indica el color ganador</div>
+
+    <script>
+        const canvas = document.getElementById('ruleta');
+        const ctx = canvas.getContext('2d');
+        const resultadoDiv = document.getElementById('resultado');
+        const btnGirar = document.getElementById('btnGirar');
+
+        // 8 colores - El orden es IMPORTANTE para el cálculo
+        const segmentos = [
+            { nombre: "Rojo", color: "#FF5733" },      // 0
+            { nombre: "Naranja", color: "#FF8C00" },   // 1
+            { nombre: "Amarillo", color: "#FFD700" },  // 2
+            { nombre: "Verde", color: "#2ECC71" },     // 3
+            { nombre: "Cian", color: "#00CED1" },      // 4
+            { nombre: "Azul", color: "#3498DB" },      // 5
+            { nombre: "Morado", color: "#9B59B6" },    // 6
+            { nombre: "Rosa", color: "#E91E63" }       // 7
+        ];
+
+        const numSegmentos = segmentos.length;
+        const anguloPorSegmento = 360 / numSegmentos; // 45 grados por segmento
+        let rotacionTotal = 0;
+
+        // DIBUJAR LA RULETA
+        function dibujarRuleta() {
+            const centro = 200;
+            const radio = 200;
+
+            for (let i = 0; i < numSegmentos; i++) {
+                // Convertir grados a radianes para canvas
+                const inicioRad = (i * anguloPorSegmento) * Math.PI / 180;
+                const finRad = ((i + 1) * anguloPorSegmento) * Math.PI / 180;
+
+                ctx.beginPath();
+                ctx.moveTo(centro, centro);
+                ctx.arc(centro, centro, radio, inicioRad, finRad);
+                ctx.closePath();
+
+                ctx.fillStyle = segmentos[i].color;
+                ctx.fill();
+                
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Texto del color
+                ctx.save();
+                ctx.translate(centro, centro);
+                ctx.rotate(inicioRad + (anguloPorSegmento * Math.PI / 180) / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "white";
+                ctx.font = "bold 18px Arial";
+                ctx.shadowColor = "black";
+                ctx.shadowBlur = 4;
+                ctx.fillText(segmentos[i].nombre, radio - 30, 7);
+                ctx.restore();
+            }
+        }
+
+        dibujarRuleta();
+
+        function girarRuleta() {
+            btnGirar.disabled = true;
+            resultadoDiv.textContent = "Girando...";
+            resultadoDiv.style.color = "white";
+            resultadoDiv.style.backgroundColor = "rgba(0,0,0,0.3)";
+
+            // Giro aleatorio: mínimo 5 vueltas + aleatorio
+            const vueltasMinimas = 5;
+            const giroAleatorio = Math.floor(Math.random() * 360);
+            const giroTotal = (vueltasMinimas * 360) + giroAleatorio;
+
+            rotacionTotal += giroTotal;
+
+            // Aplicar rotación (negativo = sentido horario visual)
+            canvas.style.transform = `rotate(-${rotacionTotal}deg)`;
+
+            // Calcular ganador después de la animación
+            setTimeout(() => {
+                calcularGanador();
+                btnGirar.disabled = false;
+            }, 4000);
+        }
+
+        function calcularGanador() {
+            // Normalizar rotación a 0-360
+            const rotacionNormalizada = rotacionTotal % 360;
+            
+            // CÁLCULO CORREGIDO:
+            // 1. El puntero está fijo arriba (270° en coordenadas canvas)
+            // 2. El canvas rotó 'rotacionNormalizada' grados en sentido horario
+            // 3. El segmento que AHORA está bajo el puntero es:
+            const anguloEnCanvas = (270 + rotacionNormalizada) % 360;
+            
+            // 4. Convertir ángulo a índice del array
+            const indiceGanador = Math.floor(anguloEnCanvas / anguloPorSegmento);
+            
+            const ganador = segmentos[indiceGanador];
+            
+            // Mostrar resultado
+            resultadoDiv.textContent = `¡Salió: ${ganador.nombre}!`;
+            resultadoDiv.style.color = ganador.color;
+            resultadoDiv.style.backgroundColor = ganador.color;
+            resultadoDiv.style.textShadow = "0 2px 4px rgba(0,0,0,0.5)";
+            
+            // Cambiar color de fondo de la página
+            document.body.style.backgroundColor = ganador.color;
+        }
+    </script>
+</body>
+</html>
